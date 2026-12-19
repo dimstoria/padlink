@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111318">
+<title>PadLink</title>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  body { height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 8px;
+         background: #111318; color: #eef0f4; font: 16px system-ui, sans-serif;
+         user-select: none; touch-action: manipulation; }
+  nav { display: flex; gap: 8px; overflow-x: auto; }
+  nav button { flex: 1; padding: 12px; }
+  nav button.on { background: #3b6ef5; }
+  button { border: 0; border-radius: 14px; background: #232732; color: inherit; font: inherit; touch-action: manipulation; }
+  button.hit { background: #4b5266; }
+  .grid { flex: 1; min-height: 0; display: grid; gap: 8px; }
+  #numpad { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 1fr); }
+  #numpad button { font-size: 28px; }
+  #deck { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-auto-rows: 108px; align-content: start; overflow-y: auto; }
+  #deck button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+                 font-size: 13px; overflow: hidden; box-shadow: inset 0 -4px 0 #0005; }
+  #deck .icon { font-size: 38px; line-height: 1.1; }
+  #deck button.hit { filter: brightness(1.5); transform: scale(.95); }
+  .tall { grid-row: span 2; }
+  .wide { grid-column: span 2; }
+  [hidden] { display: none !important; }
+  #status { min-height: 1.3em; text-align: center; font-size: 13px; color: #ff8a80; }
+</style>
+</head>
+<body>
+<nav></nav>
+<div id="deck" class="grid"></div>
+<div id="numpad" class="grid" hidden></div>
+<div id="status"></div>
+<script>
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get('t')) localStorage.setItem('token', hash.get('t'));
+const token = hash.get('t') || localStorage.getItem('token') || '';
+const status = document.getElementById('status');
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'X-Token': token },
+    body: body && JSON.stringify(body),
+    // A late key press is worse than a lost one.
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => { throw new Error('PC tidak terjangkau. Cek Wi-Fi dan PadLink di PC.'); });
+  if (!res.ok) throw new Error(await res.text());
+  return res;
+}
+
+// Presses are sent one after another so digits never arrive out of order.
+// After a failure the waiting presses are dropped, not replayed later.
+let queue = Promise.resolve(), generation = 0;
+function press(body) {
+  const mine = generation;
+  queue = queue.then(async () => {
+    if (mine !== generation) return;
+    try { await api('/api/press', body); status.textContent = ''; }
+    catch (e) { generation++; status.textContent = e.message; }
+  });
+}
+
+function add(parent, label, onPress, cls) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  if (cls) b.className = cls;
+  b.onclick = () => {
+    navigator.vibrate?.(15);
+    b.classList.add('hit');
+    setTimeout(() => b.classList.remove('hit'), 100);
+    onPress();
+  };
+  parent.append(b);
+}
+
+const numpad = document.getElementById('numpad');
+[['Num','numlock'], ['/','/'], ['*','*'], ['-','-'],
+ ['7','7'], ['8','8'], ['9','9'], ['+','+','tall'],
+ ['4','4'], ['5','5'], ['6','6'],
+ ['1','1'], ['2','2'], ['3','3'], ['Enter','enter','tall'],
+ ['0','0'], ['.','.'], ['⌫','backspace']]
+  .forEach(([label, key, cls]) => add(numpad, label, () => press({ type: 'numpad', key }), cls));
+
+const deck = document.getElementById('deck');
+const nav = document.querySelector('nav');
+let tiles = [], current = 'Utama';
+
+function show(page) {
+  current = page;
+  nav.querySelectorAll('button').forEach(t => t.classList.toggle('on', t.textContent === page));
+  numpad.hidden = page !== 'Numpad';
+  deck.hidden = page === 'Numpad';
+  deck.replaceChildren();
+  tiles.forEach((tile, index) => {
+    if ((tile.page || 'Utama') !== page) return;
+    add(deck, '', () => press({ type: 'button', index, label: tile.label }));
+    const b = deck.lastChild;
+    if (tile.color) b.style.background = tile.color;
+    for (const [cls, text] of [['icon', tile.icon], ['name', tile.label]]) {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text || '';
+      if (text) b.append(span);
+    }
+  });
+}
+
+async function load() {
+  try {
+    tiles = await (await api('/api/buttons')).json();
+    status.textContent = '';
+  } catch (e) { status.textContent = e.message; }
+  const pages = [...new Set(tiles.map(t => t.page || 'Utama')), 'Numpad'];
+  nav.replaceChildren();
+  pages.forEach(page => add(nav, page, () => show(page)));
+  show(pages.includes(current) ? current : pages[0]);
+}
+// Picks up edits to config.json when the phone screen comes back on.
+document.addEventListener('visibilitychange', () => document.hidden || load());
+load();
+</script>
+</body>
+</html>
