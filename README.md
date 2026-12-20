@@ -2,7 +2,15 @@
 
 Jadikan HP Android sebagai Stream Deck untuk PC Windows lewat Wi-Fi. Tanpa instal APK: cukup buka halaman di browser HP.
 
-<img src="docs/tampilan.png" alt="Tampilan PadLink di HP" width="300">
+<p align="center">
+  <img src="docs/screenshots/hp-utama.png" alt="Halaman Utama di HP" width="220">
+  <img src="docs/screenshots/hp-media.png" alt="Halaman Media dengan tombol status" width="220">
+  <img src="docs/screenshots/hp-editor.png" alt="Editor tombol multi-aksi di HP" width="220">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/pc-jendela.png" alt="Jendela PadLink di PC dalam mode Atur" width="640">
+</p>
 
 ## Fitur
 
