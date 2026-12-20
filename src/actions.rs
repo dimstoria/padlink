@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use enigo::{Direction, Enigo, Key, Keyboard};
 
-use crate::config::Button;
+use crate::config::{Button, Step};
 
 pub fn numpad(enigo: &mut Enigo, name: &str) -> Result<(), String> {
     let key = match name {
@@ -77,21 +79,44 @@ pub fn parse_key(name: &str) -> Option<Key> {
 }
 
 pub fn run(enigo: &mut Enigo, button: &Button) -> Result<(), String> {
+    if !button.steps.is_empty() {
+        return run_steps(enigo, &button.steps);
+    }
     if let Some(target) = &button.open {
-        return open::that_detached(target).map_err(|e| format!("Gagal membuka {target}: {e}"));
+        return open_target(target);
     }
     if let Some(text) = &button.text {
         return enigo.text(text).map_err(|e| e.to_string());
     }
+    if button.keys.is_empty() {
+        return Err("Tombol ini belum punya aksi.".into());
+    }
+    press_keys(enigo, &button.keys)
+}
 
-    let keys = button
-        .keys
+/// Runs the steps of a multi-action button one after another.
+pub fn run_steps(enigo: &mut Enigo, steps: &[Step]) -> Result<(), String> {
+    for step in steps {
+        match step {
+            Step::Keys { keys } => press_keys(enigo, keys)?,
+            Step::Text { text } => enigo.text(text).map_err(|e| e.to_string())?,
+            Step::Open { open } => open_target(open)?,
+            Step::Wait { ms } => std::thread::sleep(Duration::from_millis(*ms)),
+        }
+    }
+    Ok(())
+}
+
+fn open_target(target: &str) -> Result<(), String> {
+    open::that_detached(target).map_err(|e| format!("Gagal membuka {target}: {e}"))
+}
+
+/// Presses the keys together, then releases them in reverse order.
+fn press_keys(enigo: &mut Enigo, names: &[String]) -> Result<(), String> {
+    let keys = names
         .iter()
         .map(|n| parse_key(n).ok_or_else(|| format!("Nama tombol tidak dikenal: {n}")))
         .collect::<Result<Vec<_>, _>>()?;
-    if keys.is_empty() {
-        return Err("Tombol ini belum punya aksi.".into());
-    }
 
     let mut held = Vec::new();
     let mut result = Ok(());

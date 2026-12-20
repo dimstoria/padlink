@@ -8,42 +8,288 @@
 <title>PadLink</title>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-  body { height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 8px;
-         background: #111318; color: #eef0f4; font: 16px system-ui, sans-serif;
+  body { height: 100dvh; display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px;
+         background: radial-gradient(120% 60% at 50% 0%, #252a36 0%, #121419 70%); color: #eef0f4; font: 16px system-ui, sans-serif;
          user-select: none; touch-action: manipulation; }
-  nav { display: flex; gap: 8px; overflow-x: auto; }
-  nav button { flex: 1; padding: 12px; }
-  nav button.on { background: #3b6ef5; }
+  /* Page bar: thin tabs with an accent line under the active one, like Stream Deck's page strip. */
+  nav { display: flex; align-items: stretch; height: 46px; border-bottom: 1px solid #2a2e38; transition: border-color .2s; }
+  nav.editing { border-bottom-color: #f59e0b; }
+  nav .pages { flex: 1; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
+  nav .pages::-webkit-scrollbar { display: none; }
+  nav .tools { display: flex; align-items: center; gap: 4px; padding-left: 6px; }
+  nav button.tab { flex: 0 0 auto; height: 100%; padding: 0 14px; border-radius: 0; background: none; white-space: nowrap;
+                   color: #7d8598; font-size: 14px; font-weight: 600; letter-spacing: .03em; position: relative; }
+  nav button.tab.on { color: #ffffff; }
+  nav button.tab.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px;
+                             border-radius: 3px 3px 0 0; background: #3b82f6; }
+  nav button.icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; background: #22262f;
+                        color: #aeb6c7; font-size: 16px; }
+  nav.editing button.icon-btn { color: #f59e0b; }
   button { border: 0; border-radius: 14px; background: #232732; color: inherit; font: inherit; touch-action: manipulation; }
+  button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
   button.hit { background: #4b5266; }
   .grid { flex: 1; min-height: 0; display: grid; gap: 8px; }
   #numpad { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 1fr); }
   #numpad button { font-size: 28px; }
-  #deck { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-auto-rows: 108px; align-content: start; overflow-y: auto; }
-  #deck button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-                 font-size: 13px; overflow: hidden; box-shadow: inset 0 -4px 0 #0005; }
-  #deck .icon { font-size: 38px; line-height: 1.1; }
-  #deck button.hit { filter: brightness(1.5); transform: scale(.95); }
+  /* Tiles look like dark app icons: rounded square, soft gloss on top, label under the picture. */
+  #deck { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: 116px; gap: 14px 12px;
+          align-content: start; overflow-y: auto; padding: 4px 2px 12px; }
+  #deck button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+                 padding: 10px 6px; color: #ffffff; font-size: 12px; font-weight: 500; letter-spacing: .01em;
+                 text-shadow: 0 1px 2px #0008; overflow: hidden; border-radius: 24px;
+                 background: linear-gradient(180deg, #ffffff38 0%, #ffffff0d 42%, #0000001f 100%), var(--c, #2c313d);
+                 box-shadow: inset 0 1px 0 #ffffff4d, inset 0 0 0 1px #ffffff14, 0 6px 14px #0008; }
+  #deck .icon { font-size: 40px; line-height: 1; filter: drop-shadow(0 2px 2px #0006); }
+  #deck .icon-img { width: 52px; height: 52px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 3px #0006); }
+  #deck .icon-svg { width: 62px; height: 62px; pointer-events: none; }
+  #deck button.hit { filter: brightness(1.25); transform: scale(.94); }
+  #deck button.toggle-on { box-shadow: inset 0 1px 0 #ffffff66, inset 0 0 0 2px #ffffffcc, 0 0 16px #ffffff55; }
+  #deck button.toggle-on::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px;
+                                  border-radius: 50%; background: #fff; }
   .tall { grid-row: span 2; }
   .wide { grid-column: span 2; }
   [hidden] { display: none !important; }
   #status { min-height: 1.3em; text-align: center; font-size: 13px; color: #ff8a80; }
+
+  #editor { position: fixed; inset: 0; z-index: 10; background: #111318; padding: 12px; display: flex;
+            flex-direction: column; gap: 10px; overflow-y: auto; }
+  #editor h2 { font-size: 20px; }
+  #editor label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #aab1c0; }
+  #editor input, #editor select, #editor textarea { font: inherit; padding: 10px; border-radius: 10px;
+            border: 1px solid #333a4a; background: #1b1f29; color: #eef0f4; }
+  #editor input[type=color] { height: 44px; padding: 4px; }
+  #editor textarea { font-family: ui-monospace, monospace; font-size: 14px; }
+  #editor .check { flex-direction: row; align-items: center; gap: 10px; }
+  #editor .row { display: flex; gap: 8px; }
+  #editor .row button { flex: 1; padding: 12px; }
+  #editor .danger { background: #7f1d1d; }
+  #editor .preview { width: 64px; height: 64px; object-fit: contain; border-radius: 12px; background: #1b1f29; padding: 4px; }
+  #editor .hint { font-size: 13px; color: #aab1c0; }
+  #ed-status { color: #ff8a80; min-height: 1.3em; font-size: 14px; }
 </style>
 </head>
 <body>
-<nav></nav>
+<!-- Built-in icons, drawn in code. A button uses one with icon "svg:<name>". -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9f9d8"/><stop offset=".5" stop-color="#3fd17e"/><stop offset="1" stop-color="#1d9a55"/></linearGradient>
+    <linearGradient id="g-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe6c8"/><stop offset=".5" stop-color="#ffa15c"/><stop offset="1" stop-color="#e36a2a"/></linearGradient>
+    <linearGradient id="g-pink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe0ea"/><stop offset=".5" stop-color="#ff5a86"/><stop offset="1" stop-color="#e0275e"/></linearGradient>
+    <linearGradient id="g-lilac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe8ff"/><stop offset=".5" stop-color="#9b72ff"/><stop offset="1" stop-color="#6a3fd6"/></linearGradient>
+    <linearGradient id="g-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6ecff"/><stop offset=".5" stop-color="#4aa0ff"/><stop offset="1" stop-color="#2466d6"/></linearGradient>
+    <linearGradient id="g-coral" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe8de"/><stop offset=".5" stop-color="#ff8462"/><stop offset="1" stop-color="#e0503a"/></linearGradient>
+    <linearGradient id="g-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cffcf2"/><stop offset=".5" stop-color="#2fd1b0"/><stop offset="1" stop-color="#0e8f7a"/></linearGradient>
+    <!-- Glass sheen: white at the top, fading out. Laid over a shape to make it look glossy. -->
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset=".45" stop-color="#ffffff" stop-opacity=".12"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".28"/></filter>
+  </defs>
+
+  <symbol id="ic-tick" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="8" y="10" width="54" height="54" rx="15" transform="rotate(-10 35 37)" fill="url(#g-green)" opacity=".45"/>
+    <rect x="32" y="30" width="56" height="56" rx="16" transform="rotate(8 60 58)" fill="url(#g-green)"/>
+    <rect x="32" y="30" width="56" height="56" rx="16" transform="rotate(8 60 58)" fill="url(#gloss)"/>
+    <path d="M46 58l9 9 18-20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g></symbol>
+
+  <symbol id="ic-bookmark" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M18 14h46v68l-23-16-23 16z" fill="url(#g-orange)" opacity=".5" transform="rotate(-6 41 48)"/>
+    <path d="M32 18h46v66l-23-16-23 16z" fill="url(#g-orange)"/>
+    <path d="M32 18h46v66l-23-16-23 16z" fill="url(#gloss)"/>
+    <path d="M44 50h24" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+  </g></symbol>
+
+  <symbol id="ic-heart" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M48 84C20 64 10 46 22 32c10-12 22-4 26 6 4-10 16-18 26-6 12 14 2 32-26 52z" fill="url(#g-pink)"/>
+    <path d="M48 84C20 64 10 46 22 32c10-12 22-4 26 6 4-10 16-18 26-6 12 14 2 32-26 52z" fill="url(#gloss)"/>
+    <ellipse cx="30" cy="40" rx="6" ry="4" fill="#fff" opacity=".75" transform="rotate(-30 30 40)"/>
+  </g></symbol>
+
+  <symbol id="ic-chat" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="10" y="14" width="58" height="44" rx="20" fill="url(#g-lilac)" opacity=".5"/>
+    <rect x="28" y="36" width="58" height="46" rx="20" fill="url(#g-lilac)"/>
+    <rect x="28" y="36" width="58" height="46" rx="20" fill="url(#gloss)"/>
+    <circle cx="44" cy="59" r="4.5" fill="#fff"/><circle cx="57" cy="59" r="4.5" fill="#fff"/><circle cx="70" cy="59" r="4.5" fill="#fff"/>
+  </g></symbol>
+
+  <symbol id="ic-play" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <circle cx="46" cy="48" r="38" fill="url(#g-pink)" opacity=".5"/>
+    <circle cx="52" cy="48" r="32" fill="url(#g-pink)"/>
+    <circle cx="52" cy="48" r="32" fill="url(#gloss)"/>
+    <path d="M44 33L66 48 44 63z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+  </g></symbol>
+
+  <symbol id="ic-prev" viewBox="0 0 96 96">
+    <g transform="translate(96 0) scale(-1 1)"><use href="#ic-play"/></g>
+  </symbol>
+
+  <symbol id="ic-star" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M14 22h68v18a10 10 0 0 0 0 20v18H14V60a10 10 0 0 0 0-20z" fill="url(#g-blue)"/>
+    <path d="M14 22h68v18a10 10 0 0 0 0 20v18H14V60a10 10 0 0 0 0-20z" fill="url(#gloss)"/>
+    <path d="M48 34l5 11 12 1.5-9 8 2.5 12-10.5-6-10.5 6 2.5-12-9-8 12-1.5z" fill="#fff" opacity=".95"/>
+  </g></symbol>
+
+  <symbol id="ic-bag" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="14" y="36" width="64" height="48" rx="12" fill="url(#g-coral)" opacity=".5"/>
+    <rect x="22" y="30" width="60" height="50" rx="12" fill="url(#g-coral)"/>
+    <rect x="22" y="30" width="60" height="50" rx="12" fill="url(#gloss)"/>
+    <path d="M36 32v-6a12 12 0 0 1 24 0v6" fill="none" stroke="#ffb49c" stroke-width="5" stroke-linecap="round"/>
+  </g></symbol>
+
+  <symbol id="ic-discount" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <circle cx="48" cy="48" r="34" fill="url(#g-orange)" opacity=".5"/>
+    <circle cx="48" cy="48" r="29" fill="url(#g-orange)"/>
+    <circle cx="48" cy="48" r="29" fill="url(#gloss)"/>
+    <circle cx="38" cy="38" r="5" fill="none" stroke="#fff" stroke-width="4"/><circle cx="58" cy="58" r="5" fill="none" stroke="#fff" stroke-width="4"/>
+    <path d="M62 34L34 62" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  </g></symbol>
+
+  <symbol id="ic-folder" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="12" y="34" width="72" height="46" rx="12" fill="url(#g-coral)" opacity=".5" transform="rotate(-6 48 57)"/>
+    <rect x="18" y="28" width="66" height="52" rx="12" fill="url(#g-coral)" transform="rotate(4 51 54)"/>
+    <rect x="18" y="28" width="66" height="52" rx="12" fill="url(#gloss)" transform="rotate(4 51 54)"/>
+    <path d="M34 56h26" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+  </g></symbol>
+
+  <symbol id="ic-lock" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M34 42V32a14 14 0 0 1 28 0v10" fill="none" stroke="url(#g-lilac)" stroke-width="7"/>
+    <rect x="16" y="34" width="54" height="46" rx="12" fill="url(#g-lilac)" opacity=".45"/>
+    <rect x="22" y="40" width="54" height="46" rx="12" fill="url(#g-lilac)"/>
+    <rect x="22" y="40" width="54" height="46" rx="12" fill="url(#gloss)"/>
+    <circle cx="49" cy="58" r="5" fill="#fff"/><rect x="46.5" y="58" width="5" height="12" fill="#fff"/>
+  </g></symbol>
+
+  <symbol id="ic-location" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M48 86C30 66 20 52 20 38a28 28 0 0 1 56 0c0 14-10 28-28 48z" fill="url(#g-blue)"/>
+    <path d="M48 86C30 66 20 52 20 38a28 28 0 0 1 56 0c0 14-10 28-28 48z" fill="url(#gloss)"/>
+    <circle cx="48" cy="38" r="10" fill="#fff" opacity=".95"/>
+  </g></symbol>
+
+  <symbol id="ic-edit" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="10" y="20" width="58" height="58" rx="14" fill="url(#g-green)" opacity=".45"/>
+    <rect x="30" y="30" width="56" height="56" rx="14" fill="url(#g-green)"/>
+    <rect x="30" y="30" width="56" height="56" rx="14" fill="url(#gloss)"/>
+    <path d="M50 74l4-16 22-22 12 12-22 22z" fill="#fff" opacity=".95"/>
+  </g></symbol>
+
+  <symbol id="ic-calendar" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="14" y="20" width="62" height="62" rx="14" fill="url(#g-orange)" opacity=".5" transform="rotate(-8 45 51)"/>
+    <rect x="22" y="18" width="62" height="62" rx="14" fill="url(#g-orange)" transform="rotate(6 53 49)"/>
+    <rect x="22" y="18" width="62" height="62" rx="14" fill="url(#gloss)" transform="rotate(6 53 49)"/>
+    <circle cx="38" cy="40" r="3.5" fill="#fff"/><circle cx="52" cy="40" r="3.5" fill="#fff"/><circle cx="66" cy="40" r="3.5" fill="#fff"/>
+    <circle cx="38" cy="56" r="3.5" fill="#fff"/><circle cx="52" cy="56" r="3.5" fill="#fff"/><circle cx="66" cy="56" r="3.5" fill="#fff"/>
+  </g></symbol>
+
+  <symbol id="ic-menu" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <circle cx="50" cy="52" r="34" fill="url(#g-lilac)" opacity=".5"/>
+    <circle cx="42" cy="46" r="30" fill="url(#g-lilac)"/>
+    <circle cx="42" cy="46" r="30" fill="url(#gloss)"/>
+    <circle cx="30" cy="46" r="4" fill="#fff"/><circle cx="42" cy="46" r="4" fill="#fff"/><circle cx="54" cy="46" r="4" fill="#fff"/>
+  </g></symbol>
+
+  <symbol id="ic-show" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M48 14C24 34 16 52 30 70c12 14 30 14 42 0 14-18 6-36-24-56z" fill="url(#g-coral)"/>
+    <path d="M48 14C24 34 16 52 30 70c12 14 30 14 42 0 14-18 6-36-24-56z" fill="url(#gloss)"/>
+    <circle cx="48" cy="50" r="12" fill="#fff" opacity=".95"/>
+  </g></symbol>
+
+  <symbol id="ic-paper" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="18" y="12" width="56" height="70" rx="12" fill="url(#g-lilac)" opacity=".5" transform="rotate(-8 46 47)"/>
+    <rect x="26" y="14" width="56" height="70" rx="12" fill="url(#g-lilac)"/>
+    <rect x="26" y="14" width="56" height="70" rx="12" fill="url(#gloss)"/>
+    <path d="M38 48h32M38 60h24" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  </g></symbol>
+
+  <symbol id="ic-camera" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="12" y="30" width="72" height="50" rx="14" fill="url(#g-coral)" opacity=".5" transform="rotate(-6 48 55)"/>
+    <rect x="18" y="32" width="64" height="50" rx="14" fill="url(#g-coral)"/>
+    <rect x="18" y="32" width="64" height="50" rx="14" fill="url(#gloss)"/>
+    <rect x="36" y="24" width="18" height="10" rx="4" fill="url(#g-coral)"/>
+    <circle cx="50" cy="57" r="14" fill="none" stroke="#fff" stroke-width="6"/>
+    <path d="M70 16l-8 12h8l-6 10 14-14h-8z" fill="#ffc35a"/>
+  </g></symbol>
+
+  <symbol id="ic-wallet" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <rect x="12" y="26" width="72" height="50" rx="14" fill="url(#g-blue)" opacity=".5" transform="rotate(-8 48 51)"/>
+    <rect x="18" y="30" width="66" height="50" rx="14" fill="url(#g-blue)"/>
+    <rect x="18" y="30" width="66" height="50" rx="14" fill="url(#gloss)"/>
+    <rect x="62" y="48" width="26" height="16" rx="8" fill="#fff" opacity=".9"/>
+  </g></symbol>
+
+  <!-- Speaker with one wave (volume down) and three waves (volume up). -->
+  <symbol id="ic-voldown" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M14 36h16l24-20v64L30 60H14z" fill="url(#g-teal)"/>
+    <path d="M14 36h16l24-20v64L30 60H14z" fill="url(#gloss)"/>
+    <path d="M66 38a18 18 0 0 1 0 20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  </g></symbol>
+  <symbol id="ic-volup" viewBox="0 0 96 96"><g filter="url(#sh)">
+    <path d="M14 36h16l24-20v64L30 60H14z" fill="url(#g-teal)"/>
+    <path d="M14 36h16l24-20v64L30 60H14z" fill="url(#gloss)"/>
+    <path d="M66 38a18 18 0 0 1 0 20M74 30a28 28 0 0 1 0 36M82 22a38 38 0 0 1 0 52" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  </g></symbol>
+</svg>
+
+<nav><div class="pages"></div><div class="tools"></div></nav>
 <div id="deck" class="grid"></div>
 <div id="numpad" class="grid" hidden></div>
 <div id="status"></div>
+
+<form id="editor" hidden>
+  <h2 id="ed-title"></h2>
+  <label>Nama <input name="label" required maxlength="40"></label>
+  <label>Ikon (emoji, atau kosongkan jika pakai gambar) <input name="icon"></label>
+  <label>Gambar ikon sendiri (PNG, JPG, WEBP, GIF, SVG, maks 256 KB)
+    <input name="iconfile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
+  <label>Atau pilih ikon bawaan
+    <select name="builtin">
+      <option value="">— tidak pakai —</option>
+      <option value="tick">Centang</option><option value="bookmark">Penanda</option><option value="heart">Hati</option>
+      <option value="chat">Chat</option><option value="play">Putar</option><option value="prev">Mundur</option>
+      <option value="star">Bintang</option><option value="bag">Tas</option><option value="discount">Diskon</option>
+      <option value="folder">Folder</option><option value="lock">Kunci</option><option value="location">Lokasi</option>
+      <option value="edit">Edit</option><option value="calendar">Kalender</option><option value="menu">Menu</option>
+      <option value="show">Tampilan</option><option value="paper">Dokumen</option><option value="camera">Kamera</option>
+      <option value="wallet">Dompet</option><option value="voldown">Volume −</option><option value="volup">Volume +</option>
+    </select>
+  </label>
+  <img id="ed-preview" class="preview" alt="" hidden>
+  <label>Halaman <input name="page" list="pages" maxlength="20" required><datalist id="pages"></datalist></label>
+  <label>Warna <input name="color" type="color" value="#2563eb"></label>
+  <label>Jenis aksi
+    <select name="kind">
+      <option value="keys">Tombol (misal ctrl c)</option>
+      <option value="open">Buka program atau web</option>
+      <option value="text">Ketik teks</option>
+      <option value="steps">Multi-aksi (beberapa langkah)</option>
+    </select>
+  </label>
+  <label data-for="value">Isi <input name="value"></label>
+  <label data-for="steps" hidden>Langkah, satu per baris:
+    <span>keys ctrl c &nbsp;·&nbsp; text halo &nbsp;·&nbsp; open https://... &nbsp;·&nbsp; wait 200</span>
+    <textarea name="steps" rows="6"></textarea>
+  </label>
+  <label class="check"><input type="checkbox" name="toggle"> Tombol status (berganti on/off setiap ditekan)</label>
+  <div class="row">
+    <button type="submit">Simpan</button>
+    <button type="button" data-act="cancel">Batal</button>
+  </div>
+  <div class="row">
+    <button type="button" data-act="up">↑ Naik</button>
+    <button type="button" data-act="down">↓ Turun</button>
+    <button type="button" data-act="delete" class="danger">Hapus</button>
+  </div>
+  <p id="ed-status"></p>
+</form>
+
 <script>
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('t')) localStorage.setItem('token', hash.get('t'));
 const token = hash.get('t') || localStorage.getItem('token') || '';
 const status = document.getElementById('status');
 
-async function api(path, body) {
+// method is GET unless a body is given; PUT is used to save the config.
+async function api(path, body, method) {
   const res = await fetch(path, {
-    method: body ? 'POST' : 'GET',
+    method: method || (body ? 'POST' : 'GET'),
     headers: { 'X-Token': token },
     body: body && JSON.stringify(body),
     // A late key press is worse than a lost one.
@@ -73,9 +319,10 @@ function add(parent, label, onPress, cls) {
     navigator.vibrate?.(15);
     b.classList.add('hit');
     setTimeout(() => b.classList.remove('hit'), 100);
-    onPress();
+    onPress(b);
   };
   parent.append(b);
+  return b;
 }
 
 const numpad = document.getElementById('numpad');
@@ -84,24 +331,62 @@ const numpad = document.getElementById('numpad');
  ['4','4'], ['5','5'], ['6','6'],
  ['1','1'], ['2','2'], ['3','3'], ['Enter','enter','tall'],
  ['0','0'], ['.','.'], ['⌫','backspace']]
-  .forEach(([label, key, cls]) => add(numpad, label, () => press({ type: 'numpad', key }), cls));
+  .forEach(([label, key, cls]) => add(numpad, label, () => { if (!editing) press({ type: 'numpad', key }); }, cls));
 
 const deck = document.getElementById('deck');
 const nav = document.querySelector('nav');
-let tiles = [], current = 'Utama';
+const pagesBox = nav.querySelector('.pages');
+const toolsBox = nav.querySelector('.tools');
+const editor = document.getElementById('editor');
+let tiles = [], cfg = null, current = 'Utama', editing = false, editIndex = -1;
+
+const field = name => editor.querySelector(`[name="${name}"]`);
+const pageOf = b => b.page || 'Utama';
+
+function pressTile(tile, index, el) {
+  if (tile.toggle) {
+    const key = 'on:' + tile.label;
+    const on = localStorage.getItem(key) !== '1';
+    localStorage.setItem(key, on ? '1' : '0');
+    el.classList.toggle('toggle-on', on);
+  }
+  press({ type: 'button', index, label: tile.label });
+}
 
 function show(page) {
   current = page;
-  nav.querySelectorAll('button').forEach(t => t.classList.toggle('on', t.textContent === page));
+  nav.querySelectorAll('button[data-page]').forEach(t => t.classList.toggle('on', t.dataset.page === page));
+  nav.querySelector('.tab.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   numpad.hidden = page !== 'Numpad';
   deck.hidden = page === 'Numpad';
   deck.replaceChildren();
-  tiles.forEach((tile, index) => {
-    if ((tile.page || 'Utama') !== page) return;
-    add(deck, '', () => press({ type: 'button', index, label: tile.label }));
-    const b = deck.lastChild;
-    if (tile.color) b.style.background = tile.color;
-    for (const [cls, text] of [['icon', tile.icon], ['name', tile.label]]) {
+  const list = editing ? (cfg ? cfg.buttons : []) : tiles;
+  list.forEach((tile, index) => {
+    if (pageOf(tile) !== page) return;
+    const b = add(deck, '', el => editing ? openEditor(index) : pressTile(tile, index, el));
+    if (tile.color) b.style.setProperty('--c', tile.color);
+    if (tile.toggle && localStorage.getItem('on:' + tile.label) === '1') b.classList.add('toggle-on');
+    // In edit mode the list comes from /api/config, which has no picture, so take it from the phone list.
+    const image = tile.image || (editing ? tiles[index]?.image : null);
+    if (image) {
+      const img = document.createElement('img');
+      img.className = 'icon-img';
+      img.alt = '';
+      img.src = image;
+      b.append(img);
+    }
+    const builtin = tile.icon?.startsWith('svg:') ? tile.icon.slice(4) : '';
+    if (builtin && !image) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'icon-svg');
+      svg.setAttribute('viewBox', '0 0 96 96');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#ic-' + builtin);
+      svg.append(use);
+      b.append(svg);
+    }
+    const emoji = tile.icon && !tile.icon.startsWith('img:') && !builtin ? tile.icon : '';
+    for (const [cls, text] of [['icon', image ? '' : emoji], ['name', tile.label]]) {
       const span = document.createElement('span');
       span.className = cls;
       span.textContent = text || '';
@@ -110,16 +395,207 @@ function show(page) {
   });
 }
 
+function renderAll() {
+  const list = editing ? (cfg ? cfg.buttons : []) : tiles;
+  const pages = [...new Set(list.map(pageOf)), 'Numpad'];
+  pagesBox.replaceChildren();
+  pages.forEach(page => { add(pagesBox, page, () => show(page), 'tab').dataset.page = page; });
+  toolsBox.replaceChildren();
+  add(toolsBox, editing ? '✓' : '✎', toggleEdit, 'icon-btn').title = editing ? 'Selesai' : 'Atur tombol';
+  if (editing) add(toolsBox, '+', () => openEditor(-1), 'icon-btn').title = 'Tombol baru';
+  nav.classList.toggle('editing', editing);
+  show(pages.includes(current) ? current : pages[0]);
+}
+
+async function toggleEdit() {
+  editing = !editing;
+  if (editing) {
+    try { cfg = await (await api('/api/config')).json(); }
+    catch (e) { editing = false; status.textContent = e.message; return; }
+  }
+  renderAll();
+}
+
 async function load() {
   try {
     tiles = await (await api('/api/buttons')).json();
+    if (editing) cfg = await (await api('/api/config')).json();
     status.textContent = '';
   } catch (e) { status.textContent = e.message; }
-  const pages = [...new Set(tiles.map(t => t.page || 'Utama')), 'Numpad'];
-  nav.replaceChildren();
-  pages.forEach(page => add(nav, page, () => show(page)));
-  show(pages.includes(current) ? current : pages[0]);
+  renderAll();
 }
+
+// --- Editor ---------------------------------------------------------------
+
+const stepToLine = s =>
+  s.kind === 'keys' ? 'keys ' + s.keys.join(' ')
+  : s.kind === 'text' ? 'text ' + s.text
+  : s.kind === 'open' ? 'open ' + s.open
+  : 'wait ' + s.ms;
+
+function lineToStep(line) {
+  const cmd = line.split(/\s+/)[0];
+  const arg = line.slice(cmd.length).replace(/^\s/, '');
+  if (!arg) throw new Error(`Langkah "${line}" belum ada isinya.`);
+  if (cmd === 'keys') return { kind: 'keys', keys: arg.split(/\s+/) };
+  if (cmd === 'text') return { kind: 'text', text: arg };
+  if (cmd === 'open') return { kind: 'open', open: arg };
+  if (cmd === 'wait') {
+    const ms = Number(arg);
+    if (!Number.isInteger(ms) || ms < 0) throw new Error(`Jeda "${line}" harus angka ms.`);
+    return { kind: 'wait', ms };
+  }
+  throw new Error(`Langkah "${line}" tidak dikenal.`);
+}
+
+function syncKind() {
+  const steps = field('kind').value === 'steps';
+  editor.querySelector('[data-for="value"]').hidden = steps;
+  editor.querySelector('[data-for="steps"]').hidden = !steps;
+}
+
+function showPreview(src) {
+  const img = document.getElementById('ed-preview');
+  img.src = src;
+  img.hidden = !src;
+}
+
+function openEditor(index) {
+  editIndex = index;
+  const b = index >= 0 ? cfg.buttons[index] : {
+    label: '', color: '#2563eb', page: current === 'Numpad' ? 'Utama' : current, toggle: false, steps: [], keys: [],
+  };
+  let kind = 'keys', value = (b.keys || []).join(' ');
+  if (b.steps?.length) kind = 'steps';
+  else if (b.open != null) { kind = 'open'; value = b.open; }
+  else if (b.text != null) { kind = 'text'; value = b.text; }
+
+  field('label').value = b.label;
+  field('icon').value = b.icon || '';
+  field('builtin').value = b.icon?.startsWith('svg:') ? b.icon.slice(4) : '';
+  showPreview(b.icon?.startsWith('img:') && index >= 0 ? tiles[index]?.image || '' : '');
+  field('color').value = b.color || '#2563eb';
+  field('page').value = pageOf(b);
+  field('kind').value = kind;
+  field('value').value = value;
+  field('steps').value = (b.steps || []).map(stepToLine).join('\n');
+  field('toggle').checked = !!b.toggle;
+  document.getElementById('pages').replaceChildren(
+    ...[...new Set(cfg.buttons.map(pageOf))].map(p => new Option(p)));
+  document.getElementById('ed-title').textContent = index >= 0 ? 'Ubah tombol' : 'Tombol baru';
+  editor.querySelector('[data-act="delete"]').hidden = index < 0;
+  editor.querySelector('[data-act="up"]').hidden = index < 0;
+  editor.querySelector('[data-act="down"]').hidden = index < 0;
+  document.getElementById('ed-status').textContent = '';
+  syncKind();
+  editor.hidden = false;
+}
+
+function closeEditor() {
+  editor.hidden = true;
+  renderAll();
+}
+
+// Writes the whole config. On failure the change is undone and the editor stays open.
+async function saveConfig(mutate) {
+  const backup = structuredClone(cfg);
+  mutate(cfg);
+  try {
+    await api('/api/config', cfg, 'PUT');
+    document.getElementById('ed-status').textContent = '';
+    closeEditor();
+    await load();
+  } catch (e) {
+    cfg = backup;
+    document.getElementById('ed-status').textContent = e.message;
+  }
+}
+
+editor.querySelector('[name="kind"]').addEventListener('change', syncKind);
+
+// Uploads a picture to the PC and puts its file name into the icon field.
+editor.querySelector('[name="iconfile"]').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const note = document.getElementById('ed-status');
+  if (file.size > 256 * 1024) { note.textContent = 'Gambar maksimal 256 KB.'; return; }
+  const ext = file.name.split('.').pop().toLowerCase();
+  try {
+    const res = await fetch(`/api/icon?ext=${encodeURIComponent(ext)}`, {
+      method: 'POST',
+      headers: { 'X-Token': token },
+      body: file,
+      signal: AbortSignal.timeout(15000),
+    }).catch(() => { throw new Error('PC tidak terjangkau. Cek Wi-Fi dan PadLink di PC.'); });
+    if (!res.ok) throw new Error(await res.text());
+    field('icon').value = 'img:' + (await res.text());
+    showPreview(URL.createObjectURL(file));
+    note.textContent = '';
+  } catch (err) {
+    note.textContent = err.message;
+  }
+});
+
+field('icon').addEventListener('input', () => {
+  const v = field('icon').value;
+  if (!v.startsWith('img:')) showPreview('');
+  if (!v.startsWith('svg:')) field('builtin').value = '';
+});
+
+// Picking a built-in picture fills the icon field with "svg:<name>".
+field('builtin').addEventListener('change', e => {
+  if (!e.target.value) return;
+  field('icon').value = 'svg:' + e.target.value;
+  showPreview('');
+});
+
+editor.addEventListener('submit', e => {
+  e.preventDefault();
+  const kind = field('kind').value;
+  const value = field('value').value;
+  const button = {
+    label: field('label').value.trim(),
+    icon: field('icon').value.trim() || undefined,
+    color: field('color').value,
+    page: field('page').value.trim() || 'Utama',
+    toggle: field('toggle').checked,
+  };
+  try {
+    if (kind === 'steps') {
+      button.steps = field('steps').value.split('\n').map(s => s.trim()).filter(Boolean).map(lineToStep);
+      if (!button.steps.length) throw new Error('Isi minimal satu langkah.');
+    } else {
+      if (!value.trim()) throw new Error('Isi aksinya dulu.');
+      if (kind === 'keys') button.keys = value.trim().split(/\s+/);
+      if (kind === 'open') button.open = value.trim();
+      if (kind === 'text') button.text = value;
+    }
+  } catch (err) {
+    document.getElementById('ed-status').textContent = err.message;
+    return;
+  }
+  saveConfig(c => {
+    if (editIndex >= 0) c.buttons[editIndex] = button;
+    else c.buttons.push(button);
+  });
+});
+
+editor.addEventListener('click', e => {
+  const act = e.target.dataset.act;
+  if (act === 'cancel') closeEditor();
+  if (act === 'delete' && confirm('Hapus tombol ini?')) saveConfig(c => c.buttons.splice(editIndex, 1));
+  if (act === 'up' || act === 'down') {
+    // Swaps with the nearest button on the same page, so order shows on the phone.
+    const dir = act === 'up' ? -1 : 1;
+    const page = pageOf(cfg.buttons[editIndex]);
+    let j = editIndex + dir;
+    while (j >= 0 && j < cfg.buttons.length && pageOf(cfg.buttons[j]) !== page) j += dir;
+    if (j < 0 || j >= cfg.buttons.length) return;
+    saveConfig(c => { [c.buttons[editIndex], c.buttons[j]] = [c.buttons[j], c.buttons[editIndex]]; });
+  }
+});
+
 // Picks up edits to config.json when the phone screen comes back on.
 document.addEventListener('visibilitychange', () => document.hidden || load());
 load();
