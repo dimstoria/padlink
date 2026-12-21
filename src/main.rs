@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! PadLink: the phone browser becomes a stream deck for this PC.
 
 mod actions;
@@ -9,20 +11,34 @@ use std::net::UdpSocket;
 use std::path::{Path, PathBuf};
 
 use enigo::{Enigo, Settings};
-use qrcode::{QrCode, render::unicode::Dense1x2};
+use qrcode::{QrCode, render::svg};
 use serde::Deserialize;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoop};
-use tao::window::WindowBuilder;
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::window::{Icon, WindowBuilder};
 use tiny_http::{Header, Method, Request, Response, Server};
 use wry::WebViewBuilder;
+
+#[cfg(windows)]
+use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+#[cfg(windows)]
+use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
 use crate::config::MAX_ICON_BYTES;
 
 const PAGE: &str = include_str!("../web/index.html");
+const ICON_RGBA: &[u8] = include_bytes!("../assets/icon32.rgba");
+const ICON_SIZE: u32 = 32;
 /// Largest config the editor may send. Keeps a stray upload from filling the disk.
 const MAX_CONFIG_BYTES: u64 = 64 * 1024;
+
+#[derive(Debug)]
+enum UserEvent {
+    ShowWindow,
+    OpenConnect,
+    Quit,
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -49,15 +65,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let lan_url = format!("http://{}:{}/#t={}", lan_ip(), port, config.token);
     let local_url = format!("http://127.0.0.1:{}/#t={}", port, config.token);
-    let qr = QrCode::new(&lan_url)
-        .map_err(|e| e.to_string())?
-        .render::<Dense1x2>()
-        .dark_color(Dense1x2::Light)
-        .light_color(Dense1x2::Dark)
-        .build();
-    println!("{qr}\n");
-    println!("Scan QR di atas dengan HP (Wi-Fi yang sama), atau buka:\n  {lan_url}\n");
-    println!("Atur tombol di: {}", path.display());
+    if no_window {
+        let qr = QrCode::new(&lan_url)
+            .map_err(|e| e.to_string())?
+            .render::<qrcode::render::unicode::Dense1x2>()
+            .dark_color(qrcode::render::unicode::Dense1x2::Light)
+            .light_color(qrcode::render::unicode::Dense1x2::Dark)
+            .build();
+        println!("{qr}\n");
+        println!("Scan QR di atas dengan HP (Wi-Fi yang sama), atau buka:\n  {lan_url}\n");
+        println!("Atur tombol di: {}", path.display());
+    }
 
     // The keyboard is driven from its own thread. One request at a time keeps
     // key presses in the order they arrive.
@@ -84,20 +102,95 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     open_window(&local_url)
 }
 
-/// Opens the PadLink window, which shows the same editor as the phone.
-/// Closing the window stops PadLink.
+/// Opens the PadLink window with a native icon and Windows system tray.
+/// Closing the window hides it to the tray so the phone stays connected.
 fn open_window(url: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let event_loop = EventLoop::new();
+    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    let window_icon = Icon::from_rgba(ICON_RGBA.to_vec(), ICON_SIZE, ICON_SIZE)?;
     let window = WindowBuilder::new()
         .with_title("PadLink")
-        .with_inner_size(LogicalSize::new(1000.0, 720.0))
+        .with_inner_size(LogicalSize::new(1000.0, 620.0))
+        .with_window_icon(Some(window_icon))
         .build(&event_loop)?;
-    let _webview = WebViewBuilder::new().with_url(url).build(&window)?;
+    let webview = WebViewBuilder::new().with_url(url).build(&window)?;
 
+    #[cfg(windows)]
+    let _tray = {
+        let show_item = MenuItem::new("Buka PadLink", true, None);
+        let qr_item = MenuItem::new("Hubungkan HP (QR Code)", true, None);
+        let quit_item = MenuItem::new("Keluar", true, None);
+        let show_id = show_item.id().clone();
+        let qr_id = qr_item.id().clone();
+        let quit_id = quit_item.id().clone();
+
+        let menu = Menu::new();
+        menu.append(&show_item)?;
+        menu.append(&qr_item)?;
+        menu.append(&PredefinedMenuItem::separator())?;
+        menu.append(&quit_item)?;
+
+        let tray_icon = tray_icon::Icon::from_rgba(ICON_RGBA.to_vec(), ICON_SIZE, ICON_SIZE)?;
+        let tray = TrayIconBuilder::new()
+            .with_menu(Box::new(menu))
+            .with_tooltip("PadLink — Stream Deck aktif")
+            .with_icon(tray_icon)
+            .build()?;
+
+        let menu_proxy = event_loop.create_proxy();
+        MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
+            if event.id == show_id {
+                let _ = menu_proxy.send_event(UserEvent::ShowWindow);
+            } else if event.id == qr_id {
+                let _ = menu_proxy.send_event(UserEvent::OpenConnect);
+            } else if event.id == quit_id {
+                let _ = menu_proxy.send_event(UserEvent::Quit);
+            }
+        })));
+
+        let click_proxy = event_loop.create_proxy();
+        TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let _ = click_proxy.send_event(UserEvent::ShowWindow);
+            }
+        }));
+
+        tray
+    };
+
+    let has_tray = cfg!(windows);
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
-        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
-            *control_flow = ControlFlow::Exit;
+        match event {
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                if has_tray {
+                    window.set_visible(false);
+                } else {
+                    *control_flow = ControlFlow::Exit;
+                }
+            }
+            Event::UserEvent(UserEvent::ShowWindow) => {
+                window.set_visible(true);
+                window.set_minimized(false);
+                window.set_focus();
+            }
+            Event::UserEvent(UserEvent::OpenConnect) => {
+                window.set_visible(true);
+                window.set_minimized(false);
+                window.set_focus();
+                let _ = webview.evaluate_script("window.openConnect?.();");
+            }
+            Event::UserEvent(UserEvent::Quit) => {
+                *control_flow = ControlFlow::Exit;
+            }
+            _ => {}
         }
     });
 }
@@ -149,6 +242,25 @@ fn handle(mut request: Request, path: &Path, enigo: &mut Enigo) {
                 })
                 .collect();
             let body = serde_json::to_string(&tiles).unwrap_or_default();
+            reply(request, 200, "application/json", &body)
+        }
+        (Method::Get, "/api/connect") => {
+            let lan_url = format!("http://{}:{}/#t={}", lan_ip(), config.port, config.token);
+            let qr_svg = match QrCode::new(&lan_url) {
+                Ok(code) => code
+                    .render::<svg::Color>()
+                    .min_dimensions(240, 240)
+                    .dark_color(svg::Color("#111827"))
+                    .light_color(svg::Color("#ffffff"))
+                    .build(),
+                Err(e) => return fail(request, 500, &format!("Gagal membuat QR: {e}")),
+            };
+            let body = serde_json::json!({
+                "url": lan_url,
+                "svg": qr_svg,
+                "port": config.port,
+            })
+            .to_string();
             reply(request, 200, "application/json", &body)
         }
         (Method::Get, "/api/config") => {

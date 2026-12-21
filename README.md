@@ -65,10 +65,11 @@
 
 1. Unduh `PadLink.exe` dari halaman [Releases](../../releases), lalu jalankan.
 2. Jika Windows Firewall bertanya, izinkan hanya jaringan **Private**.
-3. Jendela PadLink akan terbuka dan menampilkan QR code.
+3. Jendela aplikasi PadLink terbuka tanpa terminal hitam — klik **Hubungkan HP** di pojok kanan atas untuk melihat QR code.
 4. Scan QR dengan HP yang tersambung ke Wi-Fi yang sama. Di Chrome, pilih menu lalu **Tambahkan ke layar utama**.
+5. Saat jendela ditutup, PadLink tetap aktif di **System Tray** kanan bawah. Klik kanan ikon tray untuk membuka kembali, menampilkan QR, atau **Keluar**.
 
-Jalankan `PadLink.exe --no-window` untuk mode tanpa jendela. QR code dan alamatnya tetap ditampilkan di konsol.
+Jalankan `PadLink.exe --no-window` untuk mode konsol tanpa jendela.
 
 ## Mengatur tombol
 
