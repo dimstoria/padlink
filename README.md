@@ -33,14 +33,24 @@
 ---
 
 <p align="center">
-  <img src="docs/screenshots/hp-utama.png" alt="Halaman Utama di HP" width="220">
-  <img src="docs/screenshots/hp-media.png" alt="Halaman Media dengan tombol status" width="220">
-  <img src="docs/screenshots/hp-editor.png" alt="Editor tombol multi-aksi di HP" width="220">
+  <img src="docs/preview.png" alt="Pratinjau PadLink di Windows dan HP Android" width="100%" />
 </p>
 
+<details>
+<summary><strong>Lihat semua tampilan (HP &amp; Desktop)</strong></summary>
+
+<br />
+
+| Utama (HP) | Media (HP) | Editor (HP) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/hp-utama.png" alt="Halaman Utama di HP" width="220" /> | <img src="docs/screenshots/hp-media.png" alt="Halaman Media dengan tombol status" width="220" /> | <img src="docs/screenshots/hp-editor.png" alt="Editor tombol multi-aksi di HP" width="220" /> |
+
 <p align="center">
-  <img src="docs/screenshots/pc-jendela.png" alt="Jendela PadLink di PC dalam mode Atur" width="640">
+  <img src="docs/screenshots/pc-jendela.png" alt="Jendela PadLink di PC dalam mode Atur" width="680" /><br />
+  <sub>Jendela PadLink di PC (mode Atur)</sub>
 </p>
+
+</details>
 
 ## Fitur
 
