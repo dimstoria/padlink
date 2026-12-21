@@ -66,6 +66,29 @@
   #editor .preview { width: 64px; height: 64px; object-fit: contain; border-radius: 12px; background: #1b1f29; padding: 4px; }
   #editor .hint { font-size: 13px; color: #aab1c0; }
   #ed-status { color: #ff8a80; min-height: 1.3em; font-size: 14px; }
+
+  /* Connect phone QR modal (desktop friendly) */
+  #connect { position: fixed; inset: 0; z-index: 20; background: #090b10cc; backdrop-filter: blur(6px);
+             display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #connect .card { width: min(360px, 100%); background: #181c24; border: 1px solid #2e3444;
+                   border-radius: 22px; padding: 22px 20px; display: flex; flex-direction: column;
+                   align-items: center; gap: 14px; text-align: center; box-shadow: 0 24px 60px #000b; }
+  #connect h2 { font-size: 19px; font-weight: 700; }
+  #connect p { font-size: 13px; color: #9aa3b5; line-height: 1.45; }
+  #qr-box { background: #ffffff; padding: 12px; border-radius: 16px; display: flex;
+            align-items: center; justify-content: center; width: 244px; height: 244px; }
+  #qr-box svg { width: 220px; height: 220px; display: block; }
+  #connect-url { width: 100%; font: 12px ui-monospace, monospace; padding: 9px 10px;
+                 border-radius: 10px; border: 1px solid #2f3646; background: #101319;
+                 color: #d6dce8; text-align: center; }
+  #connect .row { display: flex; gap: 8px; width: 100%; }
+  #connect .row button { flex: 1; padding: 10px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  #connect .primary { background: #2563eb; color: #fff; }
+  #connect .primary:hover { background: #1d4ed8; }
+  #connect-msg { font-size: 12px; color: #34d399; min-height: 1.2em; }
+  nav button.connect-btn { height: 36px; padding: 0 11px; border-radius: 10px; background: #1e3a8a;
+                           color: #dbeafe; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  nav button.connect-btn:hover { background: #2563eb; }
 </style>
 </head>
 <body>
@@ -280,6 +303,20 @@
   <p id="ed-status"></p>
 </form>
 
+<div id="connect" hidden>
+  <div class="card">
+    <h2>Hubungkan HP</h2>
+    <p>Scan QR code ini dari kamera atau browser HP. Pastikan HP dan PC terhubung ke Wi-Fi yang sama.</p>
+    <div id="qr-box"></div>
+    <input id="connect-url" type="text" readonly>
+    <div id="connect-msg"></div>
+    <div class="row">
+      <button type="button" class="primary" id="btn-copy-url">Salin Link</button>
+      <button type="button" id="btn-close-connect">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('t')) localStorage.setItem('token', hash.get('t'));
@@ -401,11 +438,45 @@ function renderAll() {
   pagesBox.replaceChildren();
   pages.forEach(page => { add(pagesBox, page, () => show(page), 'tab').dataset.page = page; });
   toolsBox.replaceChildren();
+  const isDesktop = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  if (isDesktop && !editing) {
+    const cb = add(toolsBox, 'Hubungkan HP', openConnect, 'connect-btn');
+    cb.title = 'Tampilkan QR Code untuk HP';
+  }
   add(toolsBox, editing ? '✓' : '✎', toggleEdit, 'icon-btn').title = editing ? 'Selesai' : 'Atur tombol';
   if (editing) add(toolsBox, '+', () => openEditor(-1), 'icon-btn').title = 'Tombol baru';
   nav.classList.toggle('editing', editing);
   show(pages.includes(current) ? current : pages[0]);
 }
+
+const connectModal = document.getElementById('connect');
+async function openConnect() {
+  const msg = document.getElementById('connect-msg');
+  msg.textContent = '';
+  try {
+    const data = await (await api('/api/connect')).json();
+    document.getElementById('qr-box').innerHTML = data.svg;
+    document.getElementById('connect-url').value = data.url;
+    connectModal.hidden = false;
+  } catch (e) {
+    status.textContent = e.message;
+  }
+}
+window.openConnect = openConnect;
+document.getElementById('btn-close-connect').onclick = () => { connectModal.hidden = true; };
+connectModal.addEventListener('click', e => { if (e.target === connectModal) connectModal.hidden = true; });
+document.getElementById('btn-copy-url').onclick = async () => {
+  const url = document.getElementById('connect-url').value;
+  try {
+    await navigator.clipboard.writeText(url);
+    document.getElementById('connect-msg').textContent = 'Link berhasil disalin!';
+  } catch {
+    const inp = document.getElementById('connect-url');
+    inp.select();
+    document.execCommand('copy');
+    document.getElementById('connect-msg').textContent = 'Link berhasil disalin!';
+  }
+};
 
 async function toggleEdit() {
   editing = !editing;
