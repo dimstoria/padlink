@@ -1,6 +1,36 @@
+<div align="center">
+
+<img src="docs/icon.svg" alt="PadLink icon" width="96" height="96" />
+
 # PadLink
 
-Jadikan HP Android sebagai Stream Deck untuk PC Windows lewat Wi-Fi. Tanpa instal APK: cukup buka halaman di browser HP.
+<p>
+  <strong>Jadikan HP Android sebagai Stream Deck untuk PC Windows — dibangun dengan Rust.</strong><br />
+  <sub>Tanpa instal APK, tanpa langganan. Cukup scan QR lewat Wi-Fi dan langsung kontrol PC dari browser HP.</sub>
+</p>
+
+<p>
+  <a href="https://github.com/dimstoria/padlink/actions/workflows/ci.yml"><img src="https://github.com/dimstoria/padlink/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/dimstoria/padlink/releases/latest"><img src="https://img.shields.io/github/v/release/dimstoria/padlink?display_name=tag&color=2563eb" alt="Latest Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6.svg" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/client-Android%20Browser-34A853.svg" alt="Android Browser" />
+  <img src="https://img.shields.io/badge/built%20with-Rust-dea584.svg" alt="Built with Rust" />
+</p>
+
+<p>
+  <a href="https://github.com/dimstoria/padlink/releases/latest"><strong>⬇ Unduh PadLink untuk Windows</strong></a><br />
+  <a href="#fitur">Fitur</a> ·
+  <a href="#cara-pakai">Cara Pakai</a> ·
+  <a href="#mengatur-tombol">Mengatur Tombol</a> ·
+  <a href="#keamanan">Keamanan</a> ·
+  <a href="#build-dari-sumber">Build</a> ·
+  <a href="#lisensi">Lisensi</a>
+</p>
+
+</div>
+
+---
 
 <p align="center">
   <img src="docs/screenshots/hp-utama.png" alt="Halaman Utama di HP" width="220">
@@ -89,3 +119,7 @@ Naikkan `version` di `Cargo.toml`, build, lalu buat GitHub Release dengan tag `v
 ## Dokumen
 
 Desain dan rencana perubahan ada di folder [`docs/superpowers`](docs/superpowers).
+
+## Lisensi
+
+Seluruh kode sumber proyek ini dirilis di bawah [MIT License](LICENSE) — Copyright © 2026 DmsLabs.
