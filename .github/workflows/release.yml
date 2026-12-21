@@ -26,13 +26,46 @@ jobs:
       - name: Build release binary
         run: cargo build --release
 
-      - name: Stage PadLink.exe
+      - name: Stage portable PadLink.exe
         shell: pwsh
         run: Copy-Item -Force "target/release/padlink.exe" "PadLink.exe"
 
+      - name: Ensure Inno Setup 6 & compile installer
+        shell: pwsh
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc .\installer\padlink.iss
+
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          name: PadLink ${{ github.ref_name }}
-          generate_release_notes: true
-          files: PadLink.exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $setup = Get-Item "dist\PadLink-Setup-*.exe" | Select-Object -First 1
+          $portable = Get-Item "PadLink.exe"
+          $hSetup = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
+          $hPort = (Get-FileHash $portable.FullName -Algorithm SHA256).Hash
+          $notes = @(
+            "## PadLink $tag",
+            "",
+            "### Downloads (Windows x64)",
+            "- **$($setup.Name)** — Windows installer (tanpa Admin/UAC, menyimpan `config.json` & ikon rapi di `%APPDATA%\PadLink`).",
+            "- **$($portable.Name)** — Versi portable (opsional, juga menyimpan konfigurasi di `%APPDATA%\PadLink`).",
+            "",
+            "### SHA-256 Checksums",
+            '```text',
+            "$hSetup  $($setup.Name)",
+            "$hPort  $($portable.Name)",
+            '```'
+          ) -join "`n"
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          Set-Content -Path $notesFile -Value $notes -Encoding utf8
+          gh release create $tag $setup.FullName $portable.FullName --title "PadLink $tag" --notes-file $notesFile

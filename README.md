@@ -63,11 +63,13 @@
 
 ## Cara pakai
 
-1. Unduh `PadLink.exe` dari halaman [Releases](../../releases), lalu jalankan.
+1. Unduh **`PadLink-Setup-0.4.0.exe`** (installer Windows tanpa Admin/UAC) dari halaman [Releases](../../releases), lalu pasang. *(Tersedia juga `PadLink.exe` portable.)*
 2. Jika Windows Firewall bertanya, izinkan hanya jaringan **Private**.
 3. Jendela aplikasi PadLink terbuka tanpa terminal hitam — klik **Hubungkan HP** di pojok kanan atas untuk melihat QR code.
 4. Scan QR dengan HP yang tersambung ke Wi-Fi yang sama. Di Chrome, pilih menu lalu **Tambahkan ke layar utama**.
 5. Saat jendela ditutup, PadLink tetap aktif di **System Tray** kanan bawah. Klik kanan ikon tray untuk membuka kembali, menampilkan QR, atau **Keluar**.
+
+Semua pengaturan (`config.json` dan folder `icons/`) disimpan rapi di **`%APPDATA%\PadLink\`** sehingga Desktop maupun folder Downloads Anda tetap bersih.
 
 Jalankan `PadLink.exe --no-window` untuk mode konsol tanpa jendela.
 
@@ -76,7 +78,7 @@ Jalankan `PadLink.exe --no-window` untuk mode konsol tanpa jendela.
 Ada dua cara:
 
 - **Di HP atau di jendela PadLink**: tekan **✎** di pojok kanan atas untuk masuk ke mode atur. Tekan tombol untuk mengubahnya, **+** untuk menambah, dan **↑ ↓** untuk mengurutkan. Tekan **✓** untuk selesai.
-- **Edit `config.json`** di sebelah `PadLink.exe`. Perubahan berlaku setelah halaman dimuat ulang.
+- **Edit `%APPDATA%\PadLink\config.json`**. Perubahan berlaku setelah halaman dimuat ulang. *(Mode portable kustom: jalankan `PadLink.exe D:\path\config.json`.)*
 
 Setiap tombol punya satu jenis aksi:
 

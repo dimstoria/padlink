@@ -52,10 +52,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let no_window = args.iter().any(|a| a == "--no-window");
     args.retain(|a| a != "--no-window");
 
-    // config.json lives next to the program so that double-clicking it works.
     let path = match args.first() {
         Some(p) => PathBuf::from(p),
-        None => std::env::current_exe()?.with_file_name("config.json"),
+        None => default_config_path()?,
     };
     let config = config::load_or_create(&path)?;
     let port = config.port;
@@ -358,6 +357,50 @@ fn reply(request: Request, status: u16, kind: &str, body: &str) {
         .with_header(header);
     // A phone that disconnected is not an error worth stopping for.
     let _ = request.respond(response);
+}
+
+/// Returns `%APPDATA%\PadLink\config.json` on Windows (keeping Downloads/Desktop clean).
+/// If a legacy `config.json` sits next to the exe and AppData has none yet, copy it over once.
+fn default_config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let exe_dir = std::env::current_exe()?
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let legacy = exe_dir.join("config.json");
+
+    let base_dir = if let Some(appdata) = std::env::var_os("APPDATA") {
+        PathBuf::from(appdata).join("PadLink")
+    } else if let Some(home) = std::env::var_os("HOME") {
+        PathBuf::from(home).join(".config").join("padlink")
+    } else {
+        exe_dir.clone()
+    };
+
+    if base_dir != exe_dir {
+        std::fs::create_dir_all(&base_dir)?;
+        let target = base_dir.join("config.json");
+        if !target.exists() && legacy.is_file() {
+            let _ = std::fs::copy(&legacy, &target);
+            let legacy_icons = exe_dir.join("icons");
+            let target_icons = base_dir.join("icons");
+            if legacy_icons.is_dir() && !target_icons.exists() {
+                let _ = std::fs::create_dir_all(&target_icons);
+                if let Ok(entries) = std::fs::read_dir(&legacy_icons) {
+                    for entry in entries.flatten() {
+                        let p = entry.path();
+                        if p.is_file() {
+                            if let Some(name) = p.file_name() {
+                                let _ = std::fs::copy(&p, target_icons.join(name));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(target)
+    } else {
+        Ok(legacy)
+    }
 }
 
 /// Address of the network card used for outside traffic. No packet is sent.
