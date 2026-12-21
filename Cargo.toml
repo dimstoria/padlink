@@ -1,6 +1,6 @@
 [package]
 name = "padlink"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Jadikan HP Android sebagai Stream Deck untuk PC Windows lewat Wi-Fi"
 publish = false
